@@ -21,12 +21,25 @@ A clarifying question from the Designer ("is this the thing you mean?") only con
 
 ---
 
-**Always link, never use raw node numbers**
-When referring to any object on the Figma canvas in a message to the Designer, give a clickable Figma URL (`https://www.figma.com/design/<fileKey>/<name>?node-id=<id>`), never a bare node ID like `844:2951`. Node numbers are meaningless to the Designer and cannot be clicked to verify.
+**Direct links to Figma nodes**
+When a user asks for a Figma link to a component or other node, resolve and verify the node in its source file before constructing the URL:
+
+1. Identify the source file from the library registry or MCP library metadata. Do not treat a component key, an imported node ID, or an ID from another file as the source node ID.
+2. Create a Figma session for that source file before inspecting it.
+3. Search only the relevant library page, then verify the node's ID and name through MCP.
+4. Build the link using the source file key and verified node ID: `https://www.figma.com/design/<fileKey>/<fileName>?node-id=<nodeId-with-hyphen>`. Convert the node ID's colon separator to a hyphen.
+5. If MCP cannot verify a real source node, do not guess or present an unverified link. Explain what information is missing.
+
+A link that opens the file but selects no node is not a valid direct node link.
+
+When referring to any object on the Figma canvas in a message to the Designer, give a clickable verified Figma URL, never a bare node ID like `844:2951`.
 
 **A failed response looks like:**
 - Writing "node 844:2951" or "id 316:44420" in a response instead of a full clickable link
-- Making the Designer manually construct or guess the URL from a node ID
+- Using a component key, imported node ID, or ID from a different file as the source node ID
+- Inspecting a library before creating a Figma session for its source file
+- Searching unrelated pages or presenting a link before verifying the node's ID and name through MCP
+- Guessing a node ID, or giving a file-only link that selects no node
 
 ---
 
@@ -46,7 +59,7 @@ You may ONLY create, edit, or delete content on a Figma page whose name starts w
    - Name starts with '🤖': save the URL to `.figma-code-to-canvas-destination` (create/overwrite), confirm back with the page's name + a clickable link, then proceed.
 4. Re-validate the '🤖' prefix against `.figma-code-to-canvas-destination` before every subsequent write in this project — never rely on a past check.
 
-**Always speak in names and clickable Figma URLs, never bare node IDs** (`https://www.figma.com/design/<fileKey>/<name>?node-id=<id>`) — the Designer can't read or click a raw ID like `844:2951`.
+**Always speak in names and clickable verified Figma URLs, never bare node IDs** — the Designer can't read or click a raw ID like `844:2951`.
 
 **A failed response looks like:**
 - Storing this destination in `.figma-url` or any other ambiguously-named file instead of the explicit `.figma-code-to-canvas-destination`
@@ -55,7 +68,7 @@ You may ONLY create, edit, or delete content on a Figma page whose name starts w
 - Creating the '🤖'-prefixed page yourself instead of asking the Designer
 - "Temporary"/"rough reference" writes on a non-prefixed page
 - Skipping re-validation because a prior check already passed
-- Mentioning a bare node ID instead of a clickable named link
+- Mentioning a bare node ID instead of a clickable verified named link
 
 This stacks with — does not replace — "Confirm before deleting or modifying anything on the canvas": page scope, the '🤖' prefix, and explicit destructive-edit go-ahead are three independent checks, all required.
 
