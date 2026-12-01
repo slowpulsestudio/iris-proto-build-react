@@ -1,14 +1,20 @@
 ---
 mode: agent
-description: Install the selected skills from the up-skill repo into .agents/skills/, rebuild the master-skills.md index, and copy any skill-bundled files into this project.
-version: 27
+description: Install the selected skills for Copilot and Claude Code, rebuild shared instructions, and copy skill-bundled files into this project.
+version: 28
 ---
+
+## Execution contract
+
+Inputs are the user's request, `.skills`, `.skill-answers`, and any explicit answers and approvals supplied with the request. Existing saved answers remain valid. Ask only for missing decisions; do not infer them from defaults. If interactive questions are unavailable, report the exact missing keys or approvals and stop before the dependent action. When choices are available, use clickable controls if the host offers them; otherwise use numbered text choices. A pre-supplied explicit answer or approval satisfies the corresponding question. Loading this workflow or a skill never grants permission to run tools, install dependencies, overwrite edited files, push, or perform any other consequential action.
+
+The workflow's output is the installed skills, shared instructions, resources and report below. Validate the installed paths and required metadata, referenced files, conflicts and repeat-run results before reporting success. Report failed or unavailable checks and their exact blockers; do not report a partially completed setup as complete.
 
 ## Cross-platform execution guardrails
 
 This prompt must run reliably on macOS/Linux shells and Windows PowerShell.
 
-- Prefer VS Code tools for fetch/read/write/copy operations instead of shell one-liners whenever possible.
+- Prefer the current host's file and fetch tools over shell one-liners whenever possible.
 - If terminal commands are required, use syntax that matches the active shell. Never assume bash on Windows.
 - In PowerShell, avoid bash-specific patterns (`&&` chains, heredocs, bash-only quoting). Use PowerShell-native commands and quoting.
 - For Windows paths or user-provided values, prefer PowerShell `-LiteralPath` and `Join-Path` patterns to avoid escaping bugs.
@@ -25,7 +31,7 @@ https://raw.githubusercontent.com/slowpulsestudio/iris-proto-build-react/main/.g
 Compare the fetched `version:` frontmatter field to the `version:` field in the current `.github/prompts/skill-me-up.prompt.md` in this project. If the version field is missing from either file, fall back to comparing full file contents instead.
 
 - **If the versions (or full contents, when falling back) are identical:** continue to Step 0.
-- **If they differ:** ask, with clickable Yes/No buttons: *"There are updates available for the skill-me-up prompt. Would you like me to update it now? You'll need to run `/skill-me-up` again after."*
+- **If they differ:** ask: *"There are updates available for the skill-me-up prompt. Would you like me to update it now? You'll need to run `/skill-me-up` again after."*
   - If yes: overwrite `.github/prompts/skill-me-up.prompt.md` with the fetched version and stop. Do not continue setup.
   - If no: continue to Step 0 with the current version.
 
@@ -75,7 +81,7 @@ After all questions are resolved, write any newly collected answers to `.skill-a
 
 ### Question UX
 
-Any question in this prompt (here or in later steps) that has a fixed set of possible answers — yes/no, single-select from a list, or multi-select from a list — must be asked using an interactive tool that renders real clickable buttons or checkboxes, never a plain chat message listing options as text to type back. Many users answering these are new to AI agent chat and won't know free-text typing is even an option, so a visible clickable choice must always be present. Freeform text can stay enabled alongside the buttons when a typed answer also makes sense (e.g. a URL or a custom name), but never present a bare text box with no clickable alternative when a reasonable default/skip choice exists. Only genuinely open-ended questions with no natural fixed alternative (e.g. project name, project description) are plain text with no buttons required.
+Use clickable buttons or checkboxes for fixed choices when the host supports them. Otherwise give numbered text choices. In a non-interactive run, stop and report missing decisions rather than choosing an option. Explicit answers supplied with the request can be recorded just like answers supplied interactively.
 
 ### Questions
 
@@ -85,7 +91,7 @@ Any question in this prompt (here or in later steps) that has a fixed set of pos
 
 The platform is fixed and must always be `platform/poc-iris-react`. Do not ask a platform-selection question.
 
-**`workflow-skills`** — *"`workflow/general` is always included. Select from the table below. Skill names are shown without the `workflow/` prefix for readability."* Present this as a clickable multi-select (checkboxes), pre-toggled to match the `Default` column below — don't make the user retype skill names.
+**`workflow-skills`** — *"`workflow/general` is always included. Select from the table below. Skill names are shown without the `workflow/` prefix for readability."* Present this as a multi-select with the indicated defaults when the host supports it; otherwise use numbered text choices.
 
 | Default | Skill | When to include |
 |---|---|---|
@@ -104,11 +110,11 @@ The platform is fixed and must always be `platform/poc-iris-react`. Do not ask a
 
 When saving to `.skills`, always expand selected entries to full names with the `workflow/` prefix (for example `motion` -> `workflow/motion`).
 
-**`git-remote`** — only if `workflow/git` was selected: ask *"What is the GitHub repo URL for this project?"* with a clickable *"I'll add this later"* button alongside the free-text input.
+**`git-remote`** — only if `workflow/git` was selected: ask *"What is the GitHub repo URL for this project?"* with an *"I'll add this later"* option alongside the free-text input.
 - If the user pastes/types a URL now — use it in Step 0b below.
 - If the user clicks *"I'll add this later"* — skip Step 0b's remote setup for now and continue; save `git-remote = skipped` to `.skill-answers` so it isn't re-asked every run.
 
-**`figma-url`** — only if `workflow/figma-read-from-mcp` or `workflow/figma-write-to-canvas` was selected: ask *"What is the Figma file URL for this project?"* using an interactive question tool that renders real clickable button options, not a plain chat message. Many users answering this are new to AI agent chat and won't know they're allowed to type something other than a URL, so never present a bare text box with no visible alternative — there must always be three clickable buttons right next to the input, even if freeform typing is also technically accepted:
+**`figma-url`** — only if `workflow/figma-read-from-mcp` or `workflow/figma-write-to-canvas` was selected: ask *"What is the Figma file URL for this project?"* and offer these alternatives:
 - *"I'll paste it later"*
 - *"This Figma is stale (I vibe-coded it / used Figma Make)"*
 - *"There is no Figma, we are migrating an existing site/prototype/app"*
@@ -141,17 +147,17 @@ If `workflow/git` is in the skills list, check whether a git remote is already c
   2. Run `git remote add origin {url}`
   3. Confirm the remote was set successfully before continuing
 - If **no remote is set** and `git-remote = skipped` in `.skill-answers`, skip this step silently — don't re-ask.
-- If **no remote is set**, no URL was provided in Step 0, and no skip was recorded, ask *"What is the GitHub repo URL for this project?"* with a clickable *"I'll add this later"* button (same pattern as `git-remote` above), then follow the steps above or save `git-remote = skipped`.
+- If **no remote is set**, no URL was provided in Step 0, and no skip was recorded, ask *"What is the GitHub repo URL for this project?"* with an *"I'll add this later"* option (same pattern as `git-remote` above), then follow the steps above or save `git-remote = skipped`.
 
 Do not proceed to the next step until this is resolved.
 
 ## Step 0c — Connect Figma MCP (if applicable)
 
-If `workflow/figma-read-from-mcp` or `workflow/figma-write-to-canvas` is in the skills list, the Figma MCP server must be connected before continuing, regardless of `figma-stale` — even a stale Figma file may still be referenced later for individual component designs. If both skills are selected, this only needs to happen once — do not repeat it.
+If `workflow/figma-read-from-mcp` or `workflow/figma-write-to-canvas` is in the skills list, verify the Figma MCP connection before Figma-dependent work, regardless of `figma-stale` — even a stale Figma file may still be referenced later for individual component designs. If both skills are selected, this only needs to happen once — do not repeat it.
 
 If `figma-none = yes` in `.skill-answers`, skip this step entirely — there is no Figma file to connect to. If the user later provides one, run this step then.
 
-First check whether it's already connected: call `get_metadata` on the file in `.figma-url` (or a lightweight `use_figma` read). If real data comes back, the connection already works — report the connected Figma account email address (if available from the MCP response) and skip the walkthrough below. If the call fails, report the exact error message the tool returned (don't paraphrase or invent a different cause) and tell the user the Figma MCP is not connected before proceeding to the walkthrough.
+First check whether it's already connected: call `get_metadata` on the file in `.figma-url` (or a lightweight `use_figma` read). If the URL or relevant tool is unavailable, report the missing input or tool and defer this check; continue skill installation but stop before Figma-dependent work. Do not claim a connection was tested. If real data comes back, the connection already works and the walkthrough below can be skipped. If the call fails, report the exact error message the tool returned (don't paraphrase or invent a different cause) before proceeding to the walkthrough.
 
 Note: the MCP server requires an active browser/desktop tab currently open on that design (or FigJam) file — the error `"The MCP server is only available if your active tab is a design or FigJam file"` means no such tab is active right now, not that the account/integration is disconnected. Point the user at that distinction rather than assuming the whole integration is broken.
 
@@ -159,8 +165,8 @@ If it does not work, walk the user through connecting via Figma's own UI (do not
 
 1. Open the Figma desktop app (or figma.com), open the target file, and switch to **Dev Mode**.
 2. Open the **MCP** panel and go to **Clients**.
-3. Next to **Visual Studio Code**, click **+** / **Get Figma integration**.
-4. Figma auto-installs the integration and completes the connection to VS Code automatically.
+3. Connect the client actually being used through Figma's supported integration. For VS Code, next to **Visual Studio Code**, click **+** / **Get Figma integration**. For other hosts, follow their supported MCP connection procedure; do not assume the VS Code connection applies to them.
+4. Verify the connection in that host.
 
 After the walkthrough, call `get_metadata` again to confirm the connection now works before continuing to Step 1.
 
@@ -168,9 +174,11 @@ After the walkthrough, call `get_metadata` again to confirm the connection now w
 
 Skills use three levels of progressive disclosure, so the agent only loads what the current task needs:
 
-1. **Level 1 — always loaded:** `master-skills.md` (generated) — the `workflow/general` core rules plus an index of every installed skill (name, trigger description, path).
-2. **Level 2 — loaded when a task matches:** `.agents/skills/{name}/SKILL.md`.
-3. **Level 3 — loaded only for a specific step:** `.agents/skills/{name}/references/*`, linked from that skill's `SKILL.md`.
+1. **Always loaded:** `AGENTS.md` — the `workflow/general` core rules and essential safety boundaries, not skill bodies or a duplicate skill index. Legacy installations may instead point to `master-skills.md`.
+2. **On relevance or explicit invocation:** native skill discovery exposes each installed skill's name and description; the host loads its `SKILL.md` when selected.
+3. **On demand:** a skill's linked references or scripts, only for the step needing them.
+
+VS Code Copilot uses `.github/skills/`; Claude Code uses `.claude/skills/`; GitHub's cloud coding agent supports both. Install identical copies for both hosts. A host may expose duplicate names when it discovers both; either copy must have identical contents. Do not rely on a particular duplicate taking precedence. Existing `.agents/skills/` directories are not removed: refresh a selected legacy skill there only if its directory already exists, so existing generated pointers continue to work. Do not create additional legacy directories.
 
 ### 1a — Download the repo once
 
@@ -187,11 +195,36 @@ Do this every run, even when `.skills` has not changed, because upstream content
 For each entry in `.skills` (for example `workflow/git`, `platform/poc-iris-react`):
 
 1. Take every file whose path in the zip starts with `iris-proto-build-react-main/skills/{category}/{name}/` — `SKILL.md` plus anything under `references/`.
-2. Write each one to `{project-root}/.agents/skills/{name}/{relative-path}`, keeping subfolders. The folder uses only the last path segment (`workflow/git` installs to `.agents/skills/git/`). Create directories as needed.
-3. Skill files are owned upstream: if a file already exists and differs, overwrite it. Do not prompt.
-4. If a skill matches zero files, or its `SKILL.md` is missing, stop before writing `master-skills.md` and report the exact prefix searched and which skill(s) failed — do not silently omit a failed skill.
+2. Install the entire folder in both `.github/skills/{name}/` and `.claude/skills/{name}/`, and refresh `.agents/skills/{name}/` only if that legacy folder already exists. The folder name is the last path segment. Create directories as needed.
+3. Before writing, verify that each selected name is unique, matches its `name` frontmatter and its folder, and has a nonempty `description` of at most 1024 characters. Names must use lowercase letters, digits and hyphens, be at most 64 characters, and not begin or end with a hyphen. Stop and report invalid metadata, duplicate names, missing `SKILL.md`, or a zero-match prefix. Do not silently omit a failed skill.
+4. Compute the final bytes for each output, including both contract parts below. Track their SHA-256 hashes by project-relative path in `.up-skill-lock.json`, using `{ "version": 1, "files": { "path": "sha256" } }`. If the lock is absent, start with an empty file map; if present, validate its format and stop on invalid data. On each run, write a missing file, or update an existing file only when its current hash matches the lock. If the current bytes already equal the desired bytes, leave them alone and record the hash. Otherwise list all untracked or locally edited conflicts and obtain explicit approval before overwriting them; if approval is missing or denied, stop before changing those files and report them. After approved writes record the new hash. Never mark a kept conflicting file as written. Do not delete stale files or directories; report them for review, including deselected skills that may still be discovered. In this step touch only selected skill files and the lock.
+5. Append the following execution contract to each installed `SKILL.md` after the upstream body, identically in every installed copy. Generate it from upstream each time, not from an existing installed file:
 
-Then clean up: delete any file inside an installed skill folder that no longer exists upstream, and delete any `.agents/skills/{name}/` folder whose name matches a skill in the zip's `skills/` tree but is no longer listed in `.skills`. Never touch folders in `.agents/skills/` that don't match an upstream skill name.
+   > **Execution contract:** Inputs are the user's task and the project files, decisions and permissions required by the rules above. Check preconditions and required inputs before acting. Follow the relevant steps and load linked references or scripts only when needed. If an input, tool, permission or required approval is missing, report the exact blocker and stop before the dependent action; never guess. Skill selection is not permission to execute a tool or bypass an approval. Validate the requested outcome using the applicable rules and report outputs, checks and any blockers.
+
+6. Append the applicable row below to that skill's execution contract, labeled **Inputs and verification**. Execute the body above the contract; do not treat selection as authorization. If a listed input or precondition is missing, report it and stop before the dependent action.
+
+| Skill | Inputs and verification |
+|---|---|
+| `general` | The current request and project instructions; check each response and change against the core rules. |
+| `poc-iris-react` | Requested UI change, `.skill-answers` and installed Iris shell; verify the relevant mode, layers and rendered result. |
+| `architecture` | Requested code change and relevant existing implementation; verify the resulting responsibilities and reuse against the rules. |
+| `deep-linking` | Requested navigation behavior and existing routes/tree data; verify direct links, selection and navigation against the examples. |
+| `figma-read-from-mcp` | Target Figma URL, working remote MCP tools, relevant libraries and requested design; verify sources, tokens and rendered output using the applicable checklist. |
+| `figma-write-to-canvas` | Running target, approved write destination, remote MCP tools and requested output; verify the destination and generated canvas results using the linked workflow. Destructive edits require separate approval. |
+| `figma-update-existing-screen` | Existing screen, target design and accessible component sources; produce the discrepancy audit, obtain approval and validate each approved change as specified. |
+| `git` | Requested operation, repository state and explicit permission where required; verify the resulting state and report it. |
+| `microsoft` | Active operating system, shell and requested operation; check commands and paths are appropriate for the actual shell. |
+| `migrate-non-iris-to-iris` | Existing app, installed Iris components and requested migration; produce the audit, obtain approval and validate each component as specified. |
+| `motion` | Requested interaction and available Iris tokens; check token use, reduced motion and rendered behavior. |
+| `testing` | Requested outcome, relevant tests and runnable environment; run applicable checks against realistic data and report results and blockers. |
+| `update-iris-packages` | Explicit update approval, fresh upstream archive, local files and lock if present; resolve conflicts before writes and report counts and dependency status. |
+| `vercel-password` | Requested gate, Vercel deployment and private environment-variable access; verify the specified implementation and report any setup the user must do privately. |
+| `vercel-publish` | Requested deployment or preview, Git state and Vercel connection; verify the applicable deployment state and report the resulting URL or blocker. |
+
+If a selected skill is not in this table, stop and report the missing execution contract rather than inventing one.
+
+7. Confirm the installed copies match and all relative Markdown references to files within each skill resolve. Report any stale skill files that could affect discovery. Do not load other skill bodies merely to perform an ordinary task.
 
 ### 1c — Rebuild master-skills.md
 
@@ -200,21 +233,17 @@ Assemble `master-skills.md` from the installed files, in this exact structure:
 ```
 <!-- Generated by /skill-me-up. Do not edit — changes are overwritten on the next run. -->
 
-{full body of .agents/skills/general/SKILL.md, without its frontmatter}
+{full upstream body of skills/workflow/general/SKILL.md, without frontmatter}
 
 ---
 
-# Skills
+# Skill routing
 
-Skills are installed in `.agents/skills/`. Before starting any task, check the table below. If the task matches a skill's "Read when" text, read that skill's `SKILL.md` in full before acting — never work from memory or from this table alone. More than one skill can apply. A skill's `SKILL.md` links any `references/` files; read those only when the step they cover applies.
-
-| Skill | Read when | File |
-|---|---|---|
-| `{category}/{name}` | {description from the skill's frontmatter, verbatim} | `.agents/skills/{name}/SKILL.md` |
+Use the host's native skill discovery and select every relevant skill before acting. Read a selected skill in full and its references only when needed. If native discovery is unavailable, explicitly read the relevant `.github/skills/{name}/SKILL.md` (or `.claude/skills/{name}/SKILL.md`) from the installed directories; this is a manual fallback, not automatic lazy discovery. Selection never grants execution permission.
 ```
 
-- One table row per skill in `.skills`, in `.skills` order, excluding `workflow/general` (it is inlined above the table).
-- Compare the assembled content with the existing `master-skills.md`. If it matches, leave the file untouched and report it as already up to date. If it differs or doesn't exist, write it.
+- Add these concise boundaries only when the corresponding skill is selected: `git`: never push, force-push or hard-reset without explicit confirmation; `figma-update-existing-screen` and `migrate-non-iris-to-iris`: audit and obtain approval before changes; `figma-write-to-canvas`: write only to pages whose name starts with 🤖 and obtain explicit confirmation before modifying or deleting canvas nodes; `vercel-publish`: never run manual Vercel deploy commands; `motion`: never hardcode durations or easings.
+- Compare the assembled content with the existing `master-skills.md`. If it matches, leave the file untouched and report it as already up to date. If it differs, update it only if it bears the existing generated marker; otherwise ask before overwriting it. Create it if missing.
 
 ### 1d — Refresh example-prompts.md
 
@@ -230,7 +259,7 @@ Take `iris-proto-build-react-main/.github/prompts/update-iris-packages.prompt.md
 
 ## Step 2 — Copy skill-bundled files
 
-After installing the skill folders in Step 1, scan each installed `.agents/skills/{name}/SKILL.md` for a `## Resources` section. If a skill has no `## Resources` section, skip this step for that skill.
+After installing the skill folders in Step 1, scan each selected skill's `.github/skills/{name}/SKILL.md` for a `## Resources` section. If a skill has no `## Resources` section, skip this step for that skill.
 
 The `## Resources` section contains directory copy mappings, one per line, in the format:
 
@@ -241,8 +270,8 @@ source-folder/ -> dest-folder/
 - `source-folder/` is a path relative to `skill-resources/{skill-name}/` in the up-skill repo. `{skill-name}` is the full name including its category folder (e.g. `platform/poc-iris-react`, not just `poc-iris-react`) — use it as-is when building this base directory, never just its last path segment.
 - `dest-folder/` is the destination path relative to this project's root
 
-For `platform/poc-iris-react`, do not use the steps below. Instead ask, with clickable Yes/No buttons, every run: *"Would you like to update the Iris packages to the latest version?"* (or, if `src/iris-shell/` doesn't exist yet: *"Would you like to install the Iris packages?"*). Never run it without asking.
-- If yes: read the installed `.agents/skills/update-iris-packages/SKILL.md` and follow it in full, reusing the zip from Step 1a.
+For `platform/poc-iris-react`, do not use the steps below. Instead ask every run: *"Would you like to update the Iris packages to the latest version?"* (or, if `src/iris-shell/` doesn't exist yet: *"Would you like to install the Iris packages?"*). Never run it without explicit approval.
+- If yes: load the installed `update-iris-packages` skill and follow it in full, reusing the zip from Step 1a.
 - If no: leave `src/iris-shell/` untouched. If it doesn't exist, tell the user Step 2b will be skipped until it's installed, and that they can run `/update-iris-packages` any time.
 
 For every other skill's mapping, use the zip already downloaded in Step 1a (download it now only if Step 1 was skipped):
@@ -258,15 +287,15 @@ After all files are copied, if `project-name` is known from `.skill-answers`, fi
 
 ## Step 2b — Shell page selection (if applicable)
 
-If `platform/poc-iris-react` is active, this must be resolved before continuing to Step 3, since it determines where the design gets built and what loads by default. This step happens after Step 2 so `src/lib/verticals.ts` actually exists in the project to read. If the user declined to install the Iris packages in Step 2 and `src/iris-shell/` doesn't exist, skip this step.
+If `platform/poc-iris-react` is active, this must be resolved before continuing to Step 3, since it determines where the design gets built and what loads by default. This step happens after Step 2 so `src/iris-shell/src/lib/verticals.ts` exists in the project to read. If the user declined to install the Iris packages in Step 2 and `src/iris-shell/` doesn't exist, skip this step.
 
 Check `.skill-answers` for `shell-product` and `shell-mode`.
 
 - **If both exist:** skip silently.
-- **If missing:** read `src/lib/verticals.ts` and ask *"What product is your prototype for?"* as a single flat clickable list of product names — every known vertical by its `label` field (currently Active Roles, On Demand Services, Identity Manager, Safeguard, OneLogin), plus a final **"New product"** option. Do not group or label options by shell/standalone — that distinction is confusing to a Designer picking a product for the first time, and is resolved by the confirmation follow-up below instead, not by the initial picker.
+- **If missing:** read `src/iris-shell/src/lib/verticals.ts` and ask *"What product is your prototype for?"* as a single flat list of product names — every known vertical by its `label` field (currently Active Roles, On Demand Services, Identity Manager, Safeguard, OneLogin), plus a final **"New product"** option. Do not group or label options by shell/standalone — that distinction is confusing to a Designer picking a product for the first time, and is resolved by the confirmation follow-up below instead, not by the initial picker.
   - Picking an existing vertical whose `mainNav` is non-empty infers `shell-mode = shell`. Picking one whose `mainNav` is empty (e.g. OneLogin) infers `shell-mode = standalone`. Either way, set `shell-product = {that vertical's id}`.
   - Picking **"New product"** asks for the new product's name, infers `shell-mode = standalone` (new/unknown products default to no shell until confirmed otherwise), and sets `shell-product = {the typed name}`. Do not create a `verticals.ts` entry for it — standalone products don't need one (see below).
-  - **Confirm the inferred default** with a clickable Yes/No follow-up before saving, pre-selecting/marking the inferred answer as the recommended option:
+  - **Confirm the inferred default** with a Yes/No follow-up before saving, marking the inferred answer as the recommended option:
     - If `shell-mode = shell`: *"So because you chose {product label}, I assume you want to include the Iris top bar and left navigation in your prototype?"* (Yes is the recommended/pre-selected button)
     - If `shell-mode = standalone`: *"So because you selected {product label}, I assume you do NOT want the standard Iris top bar and left navigation included in your prototype?"* (Yes is the recommended/pre-selected button)
     - If the answer confirms the default: keep `shell-mode` as inferred.
@@ -280,14 +309,14 @@ Check `.skill-answers` for `shell-product` and `shell-mode`.
 
 - **If it exists:** skip the page-selection question silently, then check `.skill-answers` for `shell-default-page`:
   - **If it exists:** skip silently.
-  - **If missing:** no first-screen location is being chosen in this run, so ask the open form: *"What default page (navigation link) do you want this prototype to load on default?"* as a single flat clickable list of every `mainNav` entry for `shell-product`. Update that vertical's `defaultRoute` to the chosen entry's route, and save `shell-default-page = {route}`.
+  - **If missing:** no first-screen location is being chosen in this run, so ask the open form: *"What default page (navigation link) do you want this prototype to load on default?"* as a single flat list of every `mainNav` entry for `shell-product`. Update that vertical's `defaultRoute` to the chosen entry's route, and save `shell-default-page = {route}`.
 - **If missing:**
   1. Read the `mainNav` entries for the vertical matching `shell-product`. Ask: *"Where should we build your design? In an existing left-navigation page, or a new one?"* List every existing `mainNav` entry for that product (including disabled/placeholder pages) as options, plus an **"Add new page"** option.
   2. If an existing page is picked, use its `value` as `shell-page`.
   3. If "Add new page" is picked, ask for the new page's name and use it as `shell-page`. Add it as a new `mainNav` entry in that vertical in `verticals.ts` — no need to explain the mechanics of `verticals.ts`, product chooser, or routing to the Designer, just do it.
   4. A location for the first screen was just chosen above, so ask the default-page question as a confirmation instead of the open form: *"You are building {shell-page label} first — would you like the prototype to open this screen on load as the default?"* (Yes is the recommended/pre-selected button).
      - If yes: the default route is `shell-page`'s route.
-     - If no: ask *"What default page (navigation link) do you want this prototype to load on default?"* as a single flat clickable list of every `mainNav` entry for this product, and the default route is the chosen entry's route instead.
+     - If no: ask *"What default page (navigation link) do you want this prototype to load on default?"* as a single flat list of every `mainNav` entry for this product, and the default route is the chosen entry's route instead.
   5. Update that vertical's `defaultRoute` to the resolved default route from step 4.
 - Save the answer as `shell-page = {value}` in `.skill-answers`, and the resolved default route as `shell-default-page = {route}`.
 
@@ -295,17 +324,14 @@ Check `.skill-answers` for `shell-product` and `shell-mode`.
 
 Check for the following files and create them if they don't already exist:
 
-**`AGENTS.md`**
-```
-Read master-skills.md and prototype-specific-agent-instructions.md for your operating instructions.
-```
+**`AGENTS.md`** — copy the complete generated content of `master-skills.md`, then append: `Read prototype-specific-agent-instructions.md for project-specific instructions.` This puts the essential rules in a natively loaded instruction file without requiring the host to follow a link to get them. Create it if missing; record its SHA-256 in `.up-skill-lock.json`. On reruns, update it only if it matches the recorded hash; otherwise leave it untouched and report any needed changes for approval. Record the new hash after a permitted write.
 
 **`CLAUDE.md`**
 ```
 @AGENTS.md
 ```
 
-Both Copilot and Claude Code now support the open `AGENTS.md` standard, so `AGENTS.md` is the single shared instruction pointer. `CLAUDE.md` only contains an import of it — this guarantees Claude Code reads the same file even on sessions that only read `CLAUDE.md` by default. Do not generate a separate `.github/copilot-instructions.md` — Copilot reads `AGENTS.md` directly.
+VS Code Copilot and GitHub's cloud coding agent support `AGENTS.md`; Claude Code supports the `CLAUDE.md` import. The project-specific pointer still requires the host to read that file; a pointer alone does not guarantee inclusion. Do not generate a competing `.github/copilot-instructions.md`.
 
 **`prototype-specific-agent-instructions.md`**
 ```
@@ -320,7 +346,7 @@ Add any instructions here that are specific to this prototype — design decisio
 
 {project-description}
 
-Generated by [Up-Skill](https://github.com/slowpulsestudio/iris-proto-build-react) — an AI prototyping skills library. This project's AI instructions are assembled from the skills below: `master-skills.md` holds the core rules and a skill index, and each skill is installed in `.agents/skills/`. To pull in the latest skill updates, run `/skill-me-up` again.
+Generated by [Up-Skill](https://github.com/slowpulsestudio/iris-proto-build-react) — an AI prototyping skills library. `master-skills.md` holds core rules; selected skills are installed in `.github/skills/` and `.claude/skills/`. To update them, run `/skill-me-up` in VS Code Copilot, or ask the other host to read and follow `.github/prompts/skill-me-up.prompt.md`.
 
 **Figma file:** {figma-url}
 ```
@@ -329,12 +355,12 @@ Omit the `Figma file` line entirely if `.figma-url` doesn't exist. Follow it wit
 
 Check whether `README.md` already exists in the project root before generating it. This check happens on every run, not just the first — if a project was set up before this step existed, or the file was otherwise never created, generate it now on this rerun.
 
-If any of these files already exist, leave them untouched — do not overwrite or append.
+Except for an unchanged, lock-tracked generated `AGENTS.md` as described above, leave existing files untouched — do not overwrite or append. Check existing `AGENTS.md` for the core rules or a pointer to `master-skills.md` and for the project-specific pointer; check `CLAUDE.md` for equivalent rules or its `@AGENTS.md` import. If absent or conflicting, report exactly what needs to be added and request approval before changing them; do not claim that host is configured until resolved. Keep existing `.github/copilot-instructions.md` untouched and report any conflicting or duplicative instructions.
 
 ## Step 4 — Report
 
 When done, report:
-- Which skills were installed into `.agents/skills/` (and any stale skill folders or files removed)
+- Which skills were installed into each native directory, which legacy copies were refreshed, and any stale files left for review
 - The total line count of `master-skills.md`, and whether it was created, updated, or already up to date
 - Whether `example-prompts.md` was created, updated, or already up to date
 - Any skills that failed to install (missing from the zip)
@@ -344,11 +370,11 @@ When done, report:
 
 ## Step 5 — Post-setup actions (ask in order, only if applicable)
 
-Ask the following questions one at a time, only for the skills that are active. Skip any that aren't.
+Ask the following questions one at a time, only for the skills that are active. Skip any that aren't. In a non-interactive run, perform an optional action only if its decision and any required approval were explicitly supplied; otherwise report it as deferred without saving an answer or treating it as completed. Preserve all audit and destructive-action approvals.
 
 **If `workflow/git` is active:**
 Check whether any files were actually changed or created during this run (e.g. `master-skills.md` or `.agents/skills/` were updated, new bundled files were copied, or instruction files were created).
-- **If files were changed/created:** ask exactly, with clickable Yes/No buttons: *"Would you like me to commit and push these changes to GitHub?"* — do NOT say "initial setup"; this may be a rerun.
+- **If files were changed/created:** ask exactly: *"Would you like me to commit and push these changes to GitHub?"* — do NOT say "initial setup"; this may be a rerun.
   - If yes: stage all changed/new files, write a commit message that summarises what changed (e.g. `Update installed skills and copy bundled resources`), and push to origin.
 - **If nothing changed:** skip — do not ask.
 - If no: skip.
@@ -358,7 +384,7 @@ Check `.skill-answers` for `vercel-setup`, and whether `.vercel/project.json` ex
 
 - **If `vercel-setup = done` in `.skill-answers`, OR `.vercel/project.json` exists:** Vercel is already connected — skip this question entirely.
 - **If `vercel-setup = no` in `.skill-answers`:** user previously declined — skip this question entirely.
-- **Otherwise:** ask, with clickable Yes/No buttons: *"Would you like me to walk you through setting up auto-publish from your GitHub repo to Vercel?"*
+- **Otherwise:** ask: *"Would you like me to walk you through setting up auto-publish from your GitHub repo to Vercel?"*
   - If yes: guide the user through connecting the repo to Vercel via the Vercel dashboard (Import Project → select repo). Once they confirm it's connected:
     1. Tell them to turn off **Vercel Authentication** (also called "Require Login") under Project Settings → Deployment Protection (`/~/settings/deployment-protection`) — otherwise preview/snapshot URLs will require a Vercel login to view, blocking Designers and stakeholders who don't have one.
     2. Point them to the project's **Deployments** tab in the Vercel dashboard — this is where they'll find build status, logs, and the URL for every push going forward.
@@ -369,19 +395,20 @@ Check `.skill-answers` for `vercel-setup`, and whether `.vercel/project.json` ex
 Check `.skill-answers` for `figma-build-prompted`.
 
 Check `.skill-answers` for `figma-build-mode`.
-- **If missing:** ask, with clickable buttons for each option: *"When we build this screen, should we create a new screen from scratch, or update an existing screen from the `poc-iris-react` base?"*
+- **If missing:** ask: *"When we build this screen, should we create a new screen from scratch, or update an existing screen from the `poc-iris-react` base?"*
 - Save one of:
   - `figma-build-mode = create-new`
   - `figma-build-mode = update-existing`
 
 - **If it exists:** skip silently.
-- **If missing:** ask, with clickable Yes/No buttons: *"You've got a Figma file connected — want me to start building out the design from it now{, into the `{shell-page}` page if shell-mode = shell}?"* (omit the page reference entirely when `shell-mode = standalone`).
+- **If missing:** ask: *"You've got a Figma file connected — want me to start building out the design from it now{, into the `{shell-page}` page if shell-mode = shell}?"* (omit the page reference entirely when `shell-mode = standalone`).
 - Save `figma-build-prompted = yes` or `figma-build-prompted = no` to `.skill-answers` regardless of the answer (so it's only asked once per project, not every rerun).
 - If yes and `figma-build-mode = create-new`: proceed to implement using the `figma-read-from-mcp` skill rules, targeting `src/views/` and (when `shell-mode = shell`) the page named in `shell-page`. When `shell-mode = standalone`, build the screen as a bare page with no `AppShell`/shell chrome. After implementation, you must:
   1. Run a local build (`pnpm build`)
   2. Start or reuse the local dev server (`pnpm dev`)
   3. Open localhost to the new route and show the generated screen to the user before moving on
   4. Ask if they are happy with what was created
+- If a required Figma tool, browser, local server or human confirmation is unavailable, report the exact blocker and stop before the dependent action; do not claim visual verification or satisfaction.
 - If yes and `figma-build-mode = update-existing`: proceed using both `figma-read-from-mcp` and `figma-update-existing-screen` rules. Build-time flow must be:
   1. Produce the discrepancy audit table first (current code vs target design, plus check/cross columns for design-system availability and existing local implementation)
   2. Ask for approval of the audit
@@ -394,9 +421,9 @@ Check `.skill-answers` for `figma-build-mode`.
 Check `.skill-answers` for `migrate-prompted`.
 
 - **If it exists:** skip silently.
-- **If missing:** ask, with clickable Yes/No buttons: *"Do you want to migrate the current project to the Iris prototype platform now?"*
+- **If missing:** ask: *"Do you want to migrate the current project to the Iris prototype platform now?"*
   - Save `migrate-prompted = yes` or `migrate-prompted = no` to `.skill-answers` regardless of the answer (so it's only asked once per project, not every rerun).
-  - If yes: follow the rules in `.agents/skills/migrate-non-iris-to-iris/SKILL.md` — audit the existing codebase first, present the audit for review, then migrate one component at a time only after confirmation. If `figma-stale = yes` or `figma-none = yes` in `.skill-answers`, the audit must be based on the current codebase already in this project (and its live deployment, if any) — do not ask for a separate prototype URL, and do not treat any Figma file as a source of truth for layout/content, only for specific component specs if needed.
+  - If yes: load the `migrate-non-iris-to-iris` skill — audit the existing codebase first, present the audit for review, then migrate one component at a time only after confirmation. If `figma-stale = yes` or `figma-none = yes` in `.skill-answers`, the audit must be based on the current codebase already in this project (and its live deployment, if any) — do not ask for a separate prototype URL, and do not treat any Figma file as a source of truth for layout/content, only for specific component specs if needed.
   - If no: skip — the user can ask to migrate a component at any later time and the same rules apply.
 
 ## Step 6 — Final local run handoff (always)
@@ -404,12 +431,12 @@ Check `.skill-answers` for `migrate-prompted`.
 After all previous steps finish, regardless of route taken, run this final handoff:
 
 1. Run a local build (`pnpm build`) and report whether it passed.
-2. Start or reuse a local dev server (`pnpm dev`).
-3. Provide the running localhost URL as a clickable link in the final response.
+2. In an interactive local environment, start or reuse a local dev server (`pnpm dev`) and provide its localhost URL.
+3. In a hosted or non-interactive environment where a persistent server or browser is unavailable, report that limitation rather than presenting a nonfunctional localhost URL.
 
 The final user-facing message must explicitly state:
 - that a build was run
 - whether it passed or failed
-- the local server URL to open
+- the local server URL to open, or the exact reason it is unavailable
 
 If the server cannot be started, explain the exact blocker and the next single command the user should run.

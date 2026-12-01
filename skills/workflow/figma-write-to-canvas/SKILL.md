@@ -85,7 +85,7 @@ Read after the destination is resolved and before starting a capture or rebuild:
 ---
 
 **Verify the Figma MCP connection before relying on it**
-Connection is set up once during `/skill-me-up` (Figma's Dev Mode → MCP → Clients → **Get Figma integration** — never manual `mcp.json` edits or "Add MCP Server"). If both `figma-read-from-mcp` and `figma-write-to-canvas` are in use, that setup only happens once. Before doing any Figma MCP work in a session, confirm the connection still works with a real tool call (e.g. `get_metadata` on the file in `.figma-url` or `.figma-code-to-canvas-destination`, whichever is relevant to the direction of work) rather than assuming it from a prior setup.
+Connect the remote Figma MCP for the current host through its supported Figma integration; do not manually edit `mcp.json` or use VS Code's "Add MCP Server" command. A connection in another host does not establish one here. Before doing Figma MCP work in a session, confirm the connection with a real tool call (e.g. `get_metadata` on `.figma-url` or `.figma-code-to-canvas-destination`, as appropriate). If the tool, connection or file is unavailable, report the blocker and stop before Figma-dependent work.
 
 **A failed response looks like:**
 - Giving manual `mcp.json` JSON snippets or "Add MCP Server" command-palette steps instead of pointing back to the Dev Mode → MCP → Clients flow

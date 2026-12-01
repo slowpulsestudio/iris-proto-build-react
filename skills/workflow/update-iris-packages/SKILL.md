@@ -70,11 +70,13 @@ If the conflict list is empty, skip this. Otherwise list the files (marking remo
 - **"Keep my versions"** — leave them; record `upstream = U` and keep `written` (use the current `L` if there was no entry), so this version isn't offered again. For removals, drop the entry — the file now belongs to the project.
 - **"Let me choose per file"** — clickable multi-select; update the ticked files, keep the rest.
 
+Use numbered text choices if clickable controls are unavailable. In a non-interactive run, an explicit choice supplied with the request is sufficient; otherwise report the conflict list and stop before changing those files. Loading this skill does not itself approve the update or any tool execution.
+
 If `workflow/git` is active and any listed file has uncommitted changes, say so in the question — updating would discard work that isn't in git history. Expect `src/iris-shell/src/lib/verticals.ts` to show up here: `/skill-me-up` edits it for the chosen product and default page.
 
 **A failed response looks like:**
 - Asking file by file in a long chain of separate questions
-- Listing options as text to type back instead of clickable buttons
+- Failing to provide clickable options when the host supports them
 - Updating without mentioning that uncommitted changes will be lost
 
 ---

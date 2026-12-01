@@ -26,15 +26,15 @@ For each of the scenarios:
 
 The skills in this repository are the **source of truth** for AI vibe prototyping guidance. They are designed to be maintained once and reused everywhere.
 
-Instead of one huge instruction file, each project gets three levels of progressive disclosure, so the agent only reads what the current task needs:
+Each project gets three levels of progressive disclosure:
 
 | Level | What | Loaded |
 |---|---|---|
-| 1 | `master-skills.md` — the always-on core rules (`workflow/general`) plus an index of installed skills, each with a one-line "read when" trigger | Every session |
-| 2 | `.agents/skills/{name}/SKILL.md` — the rules for one skill | When the task matches that skill's trigger |
-| 3 | `.agents/skills/{name}/references/*` — long procedures, code templates, and checklists | Only when a `SKILL.md` links to one for the step being performed |
+| 1 | `AGENTS.md` — core rules and safety boundaries; `CLAUDE.md` imports it | As a native project instruction file |
+| 2 | `.github/skills/{name}/SKILL.md` and `.claude/skills/{name}/SKILL.md` — identical skill copies | Native discovery selects relevant skills from their metadata |
+| 3 | Each skill's `references/` and other resources | When needed for the selected step |
 
-Hard stops that must never depend on a skill being triggered (for example "never push without confirmation") are written into each skill's trigger description, so they sit in the level 1 index.
+The shared instructions include essential hard stops. Skill discovery and instructions guide an agent; they do not grant execution permissions or guarantee compliance.
 
 This pulls components and tokens directly from the Iris Figma libraries, the specific product master libraries, but also the actual code from the `poc-iris-react` repo where it exists.
 
@@ -51,19 +51,23 @@ Create a fresh Github repo, create a new folder on your computer and open that f
 
 1. Fetch the initation prompt
 
-Copy and paste this prompt into your VSCode Copilot using Claude Sonnet 5:
+For VS Code Copilot, copy and paste this prompt:
 
 ```
    > Fetch `https://raw.githubusercontent.com/slowpulsestudio/iris-proto-build-react/main/.github/prompts/skill-me-up.prompt.md` and save it to `.github/prompts/skill-me-up.prompt.md` in this project.
 ```
 
+For Claude Code or GitHub's hosted coding agent, ask it to fetch the same URL into that path, then read and follow the file. The host needs permission and network access to fetch it.
+
 2. Run "Skill me up"
 
-In the same Copilot chat panel run this prompt and the setup steps will commence. It can take 15 mins:
+In VS Code Copilot, run this prompt. It can take 15 mins:
 
 ```
 /skill-me-up
 ```
+
+For Claude Code or GitHub's hosted coding agent, ask the agent to read and follow `.github/prompts/skill-me-up.prompt.md` instead. GitHub.com does not support VS Code prompt files as native prompt commands. Supply required setup answers and explicit approvals in the request for a non-interactive run; otherwise the workflow reports the missing decisions and stops before the dependent action. Download access, tools, MCP integrations and permissions depend on the host and organization.
 
 3. Question time
 
@@ -96,9 +100,27 @@ If you really think about UX Research best practise - we don't want auto-refresh
 
 ## Instruction Files
 
-The agent generates `AGENTS.md` pointing at the generated `master-skills.md` file, and a `CLAUDE.md` that imports `AGENTS.md` — this keeps Copilot and Claude Code reading the same shared instructions. It also points the `prototype-specific-agent-instructions.md` which you can specific instructions in.
+The agent generates `AGENTS.md` with the core rules and a pointer to `prototype-specific-agent-instructions.md`, and a `CLAUDE.md` that imports `AGENTS.md`. Legacy projects may have an `AGENTS.md` pointer to `master-skills.md` instead.
 
-The AI starts from `master-skills.md` and loads individual skills from `.agents/skills/` as tasks require.
+The instructions tell the agent to read `prototype-specific-agent-instructions.md`. A pointer alone does not guarantee inclusion: verify the host's session context. Existing instruction files are retained except for unchanged, lock-tracked generated `AGENTS.md` files; resolve missing or conflicting pointers or locally edited rules with approval.
+
+| Target | Instructions | Skill discovery and invocation |
+|---|---|---|
+| VS Code Copilot | Root `AGENTS.md` | `.github/skills/`; skills can be selected by relevance or invoked by name. Existing `.github/prompts/*.prompt.md` commands remain available. |
+| Claude Code | Root `CLAUDE.md` imports `AGENTS.md` | `.claude/skills/`; skills can be selected by relevance or invoked by name. For setup, explicitly read the prompt file; it is not a Claude command. |
+| GitHub hosted coding agent | Root `AGENTS.md` is supported | Project skills in `.github/skills/`, `.claude/skills/`, or `.agents/skills/`; ask for the workflow by name or explicitly reference its file. Do not assume VS Code prompt commands, local server access, interactive controls or MCP connections are available. |
+
+Both native copies contain the same instructions. A host that discovers both may display duplicate skill names; do not rely on precedence. Legacy `.agents/skills/` copies are retained, and selected existing copies are refreshed subject to conflict checks. Stale copies are reported rather than deleted. If native discovery is unavailable, explicitly ask the agent to read the relevant installed `SKILL.md`; this manual fallback is not automatic lazy loading.
+
+Sources: [VS Code skills](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference), [Claude Code skills](https://code.claude.com/docs/en/skills), [GitHub agent skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills), [instruction support](https://docs.github.com/en/copilot/reference/custom-instructions-support), [feature matrix](https://docs.github.com/en/copilot/reference/customization-cheat-sheet), and [Claude instructions](https://code.claude.com/docs/en/memory).
+
+### Verify a downstream installation
+
+1. In a fresh session for each host, confirm the project instructions and selected skills are discovered. Ask an unrelated question and inspect context or tool activity to check that unrelated skill bodies were not loaded; then ask a matching question and check the matching skill and necessary references were loaded.
+2. Run setup again with the same answers and verify unchanged files remain unchanged. Test a locally edited installed skill in a disposable project: the workflow must report the conflict and wait for approval rather than overwrite it.
+3. Check missing inputs, unavailable MCP tools and denied approvals are reported as blockers. On GitHub, provide follow-up information through the supported session or pull request workflow; do not assume an interactive prompt or a reachable localhost.
+
+Discovery depends on host version, settings and policy, and does not guarantee that an agent selects or follows a skill. Static checks do not replace these fresh-session checks.
 
 ## This Repository Structure
 
@@ -124,7 +146,7 @@ skills/
                               vercel-password, microsoft, migrate-non-iris-to-iris
 ```
 
-Each skill folder must cover **one topic only** and remain reusable across projects. A `SKILL.md` needs `name` and `description` frontmatter; the description is a trigger ("Read when…") and is copied verbatim into the `master-skills.md` index. Keep `SKILL.md` short and move long procedures, code templates, and checklists into `references/` with a link and a note on when to read each one.
+Each skill folder must cover **one topic only** and remain reusable across projects. A `SKILL.md` needs `name` and `description` frontmatter; the name must match the installed folder and the description explains what the skill does and when to use it. Keep `SKILL.md` short and move long procedures, code templates, and checklists into `references/` with a relative link and a note on when to read each one. The installer adds a common execution contract to each installed copy.
 
 
 ---
@@ -146,21 +168,23 @@ After running `/skill-me-up`, a downstream consumer project will contain the fol
 | `.skill-answers` | Stores answers to setup questions so reruns don't re-ask them |
 | `.figma-url` | The project's Figma file URL, if a Figma workflow skill was selected — read-direction reference only |
 | `.figma-code-to-canvas-destination` | The '🤖'-prefixed Figma page URL locked in as the code-to-canvas write destination, if `figma-write-to-canvas` is in use — never the same file as `.figma-url` |
-| `master-skills.md` | Generated level 1 file — the always-on core rules plus an index of installed skills and when to read each. Rebuilt on every run; never edit it |
-| `.agents/skills/{name}/` | Level 2 and 3 — each selected skill's `SKILL.md` and `references/`, overwritten from this repo on every run |
+| `master-skills.md` | Generated core rules, safety boundaries, and concise skill routing. Rebuilt on every run; never edit it |
+| `.github/skills/{name}/`, `.claude/skills/{name}/` | Identical selected skill bodies and resources for native discovery; updated with conflict checks |
+| `.agents/skills/{name}/` | Legacy location retained if present; selected existing skill copies are refreshed with conflict checks |
+| `.up-skill-lock.json` | SHA-256 hashes of installed skill files and generated `AGENTS.md` for repeat-run updates and local-edit conflict detection |
 | `example-prompts.md` | Example prompts and direction to give the agent, refreshed from this repo on every run |
-| `.github/copilot-instructions.md` | No longer generated for new projects as of version 25 — Copilot reads `AGENTS.md` directly. Existing projects keep this file (never overwritten) |
-| `AGENTS.md` | Points Copilot and Claude Code at `master-skills.md` and `prototype-specific-agent-instructions.md` — the shared, harness-agnostic instruction pointer |
+| `.github/copilot-instructions.md` | Existing file retained, not generated; conflicts with shared instructions must be reviewed |
+| `AGENTS.md` | Contains generated core rules and points to `prototype-specific-agent-instructions.md`; automatically refreshed only when its hash matches the lock |
 | `CLAUDE.md` | Imports `AGENTS.md` (`@AGENTS.md`), so Claude Code reads the same shared file even in sessions that only read `CLAUDE.md` by default |
 | `prototype-specific-agent-instructions.md` | Project-specific instructions (design decisions, constraints, known issues) — never overwritten by `/skill-me-up` |
-| `README.md` | Created only if it doesn't already exist (checked on every run, including reruns) — shows the prototype name, description, Figma link, this repo as the upstream generator, and the skills used to assemble `master-skills.md` and `.agents/skills/`. Never overwritten once it exists |
+| `README.md` | Created only if it doesn't already exist — shows the prototype name, description, Figma link, generator and selected skills. Never overwritten once it exists |
 | bundled skill resources (e.g. `src/iris-shell/`) | Files copied in from `skill-resources/` for skills that bundle a library or template, per each skill's `## Resources` mapping. `src/iris-shell/` is updated by `workflow/update-iris-packages` when the user says yes to the update question on each `/skill-me-up` run; files edited in the project are never overwritten without asking |
 | `.iris-packages-lock.json` | Records which `src/iris-shell/` files were written and from which upstream version, so reruns can update untouched files and detect local edits |
 
 
 ## Setup Questions Reference
 
-Every fixed-choice question below is asked with real clickable buttons, never a plain-text list to type back. Answers are stored as `key = value` pairs in `.skill-answers` so reruns don't re-ask — remove a line from that file to force a question to be asked again.
+Fixed-choice questions use clickable buttons where supported, otherwise numbered text choices. Answers are stored as `key = value` pairs in `.skill-answers` so reruns don't re-ask — remove a line from that file to force a question to be asked again. Explicitly supplied answers can be used headlessly; missing decisions and approvals block their dependent actions.
 
 | `.skill-answers` key | Question | Asked when |
 |---|---|---|
