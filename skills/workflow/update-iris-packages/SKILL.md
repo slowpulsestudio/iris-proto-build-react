@@ -1,6 +1,6 @@
 ---
 name: update-iris-packages
-description: Updates the bundled Iris Shell / Iris UI files in src/iris-shell/ to the latest poc-iris-react version, without overwriting files this project has edited. Run only after the user says yes — when /skill-me-up asks "update the Iris packages?", or when the Designer asks to update or refresh the Iris packages, shell, or components.
+description: Updates bundled Iris Shell / Iris UI files in src/iris-shell/ without overwriting project edits. Use when asked to update or install Iris packages; run only after explicit approval.
 ---
 
 # Update Iris Packages

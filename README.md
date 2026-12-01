@@ -49,25 +49,26 @@ Once we get Angular Iris components built, we can make this update the Iris comp
 
 Create a fresh Github repo, create a new folder on your computer and open that folder in VSCode
 
-1. Fetch the initation prompt
+1. Install the bootstrap skill
 
-For VS Code Copilot, copy and paste this prompt:
+In the new repository, ask the agent to fetch this skill and save identical copies to both native skill locations:
 
 ```
-   > Fetch `https://raw.githubusercontent.com/slowpulsestudio/iris-proto-build-react/main/.github/prompts/skill-me-up.prompt.md` and save it to `.github/prompts/skill-me-up.prompt.md` in this project.
+Fetch `https://raw.githubusercontent.com/slowpulsestudio/iris-proto-build-react/main/.github/skills/skill-me-up/SKILL.md`.
+Save identical copies to `.github/skills/skill-me-up/SKILL.md` and `.claude/skills/skill-me-up/SKILL.md`.
 ```
 
-For Claude Code or GitHub's hosted coding agent, ask it to fetch the same URL into that path, then read and follow the file. The host needs permission and network access to fetch it.
+This bootstrap request is needed only before first setup. It requires network access and permission to write those files.
 
-2. Run "Skill me up"
+2. Run `/skill-me-up`
 
-In VS Code Copilot, run this prompt. It can take 15 mins:
+In VS Code Copilot or Claude Code, invoke the installed skill. It can take 15 mins:
 
 ```
 /skill-me-up
 ```
 
-For Claude Code or GitHub's hosted coding agent, ask the agent to read and follow `.github/prompts/skill-me-up.prompt.md` instead. GitHub.com does not support VS Code prompt files as native prompt commands. Supply required setup answers and explicit approvals in the request for a non-interactive run; otherwise the workflow reports the missing decisions and stops before the dependent action. Download access, tools, MCP integrations and permissions depend on the host and organization.
+For GitHub's hosted coding agent, ask it to follow the installed `skill-me-up` skill. Supply required setup answers and explicit approvals in a non-interactive request; otherwise the workflow reports missing decisions and stops before dependent actions. Download access, tools, MCP integrations and permissions depend on the host and organization.
 
 3. Question time
 
@@ -106,9 +107,9 @@ The instructions tell the agent to read `prototype-specific-agent-instructions.m
 
 | Target | Instructions | Skill discovery and invocation |
 |---|---|---|
-| VS Code Copilot | Root `AGENTS.md` | `.github/skills/`; skills can be selected by relevance or invoked by name. Existing `.github/prompts/*.prompt.md` commands remain available. |
-| Claude Code | Root `CLAUDE.md` imports `AGENTS.md` | `.claude/skills/`; skills can be selected by relevance or invoked by name. For setup, explicitly read the prompt file; it is not a Claude command. |
-| GitHub hosted coding agent | Root `AGENTS.md` is supported | Project skills in `.github/skills/`, `.claude/skills/`, or `.agents/skills/`; ask for the workflow by name or explicitly reference its file. Do not assume VS Code prompt commands, local server access, interactive controls or MCP connections are available. |
+| VS Code Copilot | Root `AGENTS.md` | `.github/skills/`; skills load when relevant or by explicit invocation. |
+| Claude Code | Root `CLAUDE.md` imports `AGENTS.md` | `.claude/skills/`; skills load when relevant or by explicit invocation. |
+| GitHub hosted coding agent | Root `AGENTS.md` is supported | Project skills in `.github/skills/`, `.claude/skills/`, or `.agents/skills/`; ask for the workflow by name or explicitly reference its file. Do not assume local server access, interactive controls or MCP connections are available. |
 
 Both native copies contain the same instructions. A host that discovers both may display duplicate skill names; do not rely on precedence. Legacy `.agents/skills/` copies are retained, and selected existing copies are refreshed subject to conflict checks. Stale copies are reported rather than deleted. If native discovery is unavailable, explicitly ask the agent to read the relevant installed `SKILL.md`; this manual fallback is not automatic lazy loading.
 
@@ -125,6 +126,9 @@ Discovery depends on host version, settings and policy, and does not guarantee t
 ## This Repository Structure
 
 ```text
+.github/skills/
+    skill-me-up/
+        SKILL.md           ← bootstrap workflow; mirrored to .claude/skills/
 skills/
     platform/
         poc-iris-react/
@@ -162,14 +166,14 @@ After running `/skill-me-up`, a downstream consumer project will contain the fol
 
 | File | What it's for |
 |---|---|
-| `.github/prompts/skill-me-up.prompt.md` | The setup prompt itself, fetched in Step 1 and self-updating on every run |
-| `.github/prompts/update-iris-packages.prompt.md` | The `/update-iris-packages` slash command — runs the `workflow/update-iris-packages` skill on demand. Refreshed on every `/skill-me-up` run |
+| `.github/skills/skill-me-up/SKILL.md` | Required bootstrap workflow; installed for Copilot and mirrored to `.claude/skills/skill-me-up/` for Claude Code |
 | `.skills` | Pseudo-import list of the skill names selected for this project |
 | `.skill-answers` | Stores answers to setup questions so reruns don't re-ask them |
 | `.figma-url` | The project's Figma file URL, if a Figma workflow skill was selected — read-direction reference only |
 | `.figma-code-to-canvas-destination` | The '🤖'-prefixed Figma page URL locked in as the code-to-canvas write destination, if `figma-write-to-canvas` is in use — never the same file as `.figma-url` |
 | `master-skills.md` | Generated core rules, safety boundaries, and concise skill routing. Rebuilt on every run; never edit it |
 | `.github/skills/{name}/`, `.claude/skills/{name}/` | Identical selected skill bodies and resources for native discovery; updated with conflict checks |
+| `.github/skills/update-iris-packages/`, `.claude/skills/update-iris-packages/` | Mandatory package-update skill; provides `/update-iris-packages` without a prompt wrapper |
 | `.agents/skills/{name}/` | Legacy location retained if present; selected existing skill copies are refreshed with conflict checks |
 | `.up-skill-lock.json` | SHA-256 hashes of installed skill files and generated `AGENTS.md` for repeat-run updates and local-edit conflict detection |
 | `example-prompts.md` | Example prompts and direction to give the agent, refreshed from this repo on every run |
@@ -188,7 +192,6 @@ Fixed-choice questions use clickable buttons where supported, otherwise numbered
 
 | `.skill-answers` key | Question | Asked when |
 |---|---|---|
-| *(none — prompt self-update)* | "There are updates available for the skill-me-up prompt. Would you like me to update it now?" | Every run, only if a newer `skill-me-up.prompt.md` version exists upstream |
 | `project-name` | "What is the name of this prototype?" | First-time setup (free text) |
 | `project-description` | "In a sentence or two, describe what you're trying to test…" | First-time setup (free text) |
 | `workflow-skills` | Multi-select checkbox list of optional skills | First-time setup |
@@ -232,6 +235,8 @@ Install the Figma MCP plugin for the agent, or download the skills from the
 [Figma MCP skills repository](https://github.com/figma/mcp-server-guide/tree/main/skills).
 This Up-Skill repository provides project guidance but does not install those
 Figma skills or create their slash commands.
+
+Existing downstream `.github/prompts/skill-me-up.prompt.md` and `update-iris-packages.prompt.md` files are legacy Copilot Local-harness prompts. Verify the replacement native skills in a fresh Copilot session before approving their removal. VS Code's migration notice may also include user-scope customizations, which must be reviewed separately in **Review Migrations**.
 
 
 ---

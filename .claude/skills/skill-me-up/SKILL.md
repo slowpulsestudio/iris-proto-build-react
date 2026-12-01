@@ -1,7 +1,7 @@
 ---
-mode: agent
-description: Install the selected skills for Copilot and Claude Code, rebuild shared instructions, and copy skill-bundled files into this project.
-version: 28
+name: skill-me-up
+description: Sets up or refreshes this project's Up-Skill instructions and selected skills for Copilot and Claude Code. Use when initializing or updating a project from this skills repository.
+disable-model-invocation: true
 ---
 
 ## Execution contract
@@ -12,28 +12,13 @@ The workflow's output is the installed skills, shared instructions, resources an
 
 ## Cross-platform execution guardrails
 
-This prompt must run reliably on macOS/Linux shells and Windows PowerShell.
+This skill must run reliably on macOS/Linux shells and Windows PowerShell.
 
 - Prefer the current host's file and fetch tools over shell one-liners whenever possible.
 - If terminal commands are required, use syntax that matches the active shell. Never assume bash on Windows.
 - In PowerShell, avoid bash-specific patterns (`&&` chains, heredocs, bash-only quoting). Use PowerShell-native commands and quoting.
 - For Windows paths or user-provided values, prefer PowerShell `-LiteralPath` and `Join-Path` patterns to avoid escaping bugs.
 - If a shell-specific command fails due to quoting/parsing, retry immediately with shell-native syntax while keeping the same step coverage. Do not skip steps silently.
-
-## Step -1 — Self-update check
-
-Before doing anything else, fetch the latest version of this prompt from the up-skill repo:
-
-```
-https://raw.githubusercontent.com/slowpulsestudio/iris-proto-build-react/main/.github/prompts/skill-me-up.prompt.md
-```
-
-Compare the fetched `version:` frontmatter field to the `version:` field in the current `.github/prompts/skill-me-up.prompt.md` in this project. If the version field is missing from either file, fall back to comparing full file contents instead.
-
-- **If the versions (or full contents, when falling back) are identical:** continue to Step 0.
-- **If they differ:** ask: *"There are updates available for the skill-me-up prompt. Would you like me to update it now? You'll need to run `/skill-me-up` again after."*
-  - If yes: overwrite `.github/prompts/skill-me-up.prompt.md` with the fetched version and stop. Do not continue setup.
-  - If no: continue to Step 0 with the current version.
 
 ## Step -0 — Upfront prereq preflight
 
@@ -112,14 +97,14 @@ When saving to `.skills`, always expand selected entries to full names with the 
 
 **`git-remote`** — only if `workflow/git` was selected: ask *"What is the GitHub repo URL for this project?"* with an *"I'll add this later"* option alongside the free-text input.
 - If the user pastes/types a URL now — use it in Step 0b below.
-- If the user clicks *"I'll add this later"* — skip Step 0b's remote setup for now and continue; save `git-remote = skipped` to `.skill-answers` so it isn't re-asked every run.
+- If the user selects *"I'll add this later"* — skip Step 0b's remote setup for now and continue; save `git-remote = skipped` to `.skill-answers` so it isn't re-asked every run.
 
 **`figma-url`** — only if `workflow/figma-read-from-mcp` or `workflow/figma-write-to-canvas` was selected: ask *"What is the Figma file URL for this project?"* and offer these alternatives:
 - *"I'll paste it later"*
 - *"This Figma is stale (I vibe-coded it / used Figma Make)"*
 - *"There is no Figma, we are migrating an existing site/prototype/app"*
 - If the user pastes/types a URL now — save it to `.figma-url` in the project root.
-- If the user clicks *"I'll paste it later"* — reply: *"No problem — paste the Figma URL in this chat whenever you're ready and I'll save it to `.figma-url`."* then continue setup. When the user later pastes a URL starting with `https://www.figma.com/`, write it to `.figma-url`.
+- If the user selects *"I'll paste it later"* — reply: *"No problem — paste the Figma URL in this chat whenever you're ready and I'll save it to `.figma-url`."* then continue setup. When the user later pastes a URL starting with `https://www.figma.com/`, write it to `.figma-url`.
 - If the user clicks *"This Figma is stale"* — save `figma-stale = yes` to `.skill-answers`. They may still optionally paste a URL now (or later) for pulling specific component specs only — save it to `.figma-url` if given, but never treat it as the primary source of truth for this project (see the migrate question in Step 5 and the `migrate-non-iris-to-iris` skill rules).
 - If the user clicks *"There is no Figma…"* — save `figma-none = yes` to `.skill-answers`, never create `.figma-url`, and make sure `workflow/migrate-non-iris-to-iris` is in the skills list (add it if the user didn't already tick it, and tell them you've added it). The existing codebase is the source of truth for this project. Don't ask for a Figma URL again on reruns; if the user pastes one later, save it to `.figma-url` for component specs only.
 
@@ -135,7 +120,7 @@ Once all questions are resolved, write the `.skills` file if it doesn't exist ye
 # the skill names listed below.
 ```
 
-The `.skill-answers` file should be committed — it's not secret. When a new question is added to this prompt in future, give it a new key and it will be asked on the next run of any project that doesn't have that key yet.
+The `.skill-answers` file should be committed — it's not secret. When a new question is added to this skill in future, give it a new key and it will be asked on the next run of any project that doesn't have that key yet.
 
 ## Step 0b — Git setup (if applicable)
 
@@ -191,6 +176,8 @@ https://github.com/slowpulsestudio/iris-proto-build-react/archive/refs/heads/mai
 Do this every run, even when `.skills` has not changed, because upstream content may have changed. If the download fails, stop and report the exact error — do not continue with stale files.
 
 ### 1b — Install each skill folder
+
+First, install this bootstrap skill from `iris-proto-build-react-main/.github/skills/skill-me-up/SKILL.md` in the archive into both `.github/skills/skill-me-up/SKILL.md` and `.claude/skills/skill-me-up/SKILL.md`. Treat it as a required skill, not an optional `.skills` entry. It has no additional generated execution contract. Include both files in `.up-skill-lock.json` and use the same conflict rules as other installed skills. Refresh it from the fresh archive on every setup run, so future invocations are up to date.
 
 For each entry in `.skills` (for example `workflow/git`, `platform/poc-iris-react`):
 
@@ -253,9 +240,9 @@ Take `iris-proto-build-react-main/example-prompts.md` from the same zip, regardl
 - If it already matches, leave it untouched.
 - This comparison and write must happen every run — do not skip it because `master-skills.md` was unchanged, and report its result on its own line in Step 4.
 
-### 1e — Install the /update-iris-packages prompt
+### 1e — Retire legacy prompt files after skill verification
 
-Take `iris-proto-build-react-main/.github/prompts/update-iris-packages.prompt.md` from the same zip and write it to `.github/prompts/update-iris-packages.prompt.md` in this project if it's missing or differs. This gives the user a `/update-iris-packages` slash command. Do this every run.
+The selected `workflow/update-iris-packages` skill already provides `/update-iris-packages`; do not generate a `.prompt.md` wrapper. After both native skill copies have been installed and validated, check for legacy `.github/prompts/skill-me-up.prompt.md` and `.github/prompts/update-iris-packages.prompt.md`. If either exists, list it and ask for explicit approval to delete the old prompt file(s). Delete only after the user approves and the replacement skill is discoverable in the relevant host. If approval or host verification is unavailable, keep the prompt files and report that VS Code may continue to show them as migrations. Never delete unrelated prompts.
 
 ## Step 2 — Copy skill-bundled files
 
@@ -346,7 +333,7 @@ Add any instructions here that are specific to this prototype — design decisio
 
 {project-description}
 
-Generated by [Up-Skill](https://github.com/slowpulsestudio/iris-proto-build-react) — an AI prototyping skills library. `master-skills.md` holds core rules; selected skills are installed in `.github/skills/` and `.claude/skills/`. To update them, run `/skill-me-up` in VS Code Copilot, or ask the other host to read and follow `.github/prompts/skill-me-up.prompt.md`.
+Generated by [Up-Skill](https://github.com/slowpulsestudio/iris-proto-build-react) — an AI prototyping skills library. Core rules live in `AGENTS.md`; selected skills are installed in `.github/skills/` and `.claude/skills/`. To update them, run `/skill-me-up` in VS Code Copilot or Claude Code.
 
 **Figma file:** {figma-url}
 ```
@@ -367,13 +354,14 @@ When done, report:
 - Whether the user chose to update the Iris packages, and if so the `update-iris-packages` report for `src/iris-shell/`
 - Which other bundled files were copied (grouped by skill), and any that were skipped due to conflicts
 - Whether `AGENTS.md`, `CLAUDE.md`, `prototype-specific-agent-instructions.md`, and `README.md` were created or already existed
+- Any legacy prompt files kept pending explicit approval or native-host verification
 
 ## Step 5 — Post-setup actions (ask in order, only if applicable)
 
 Ask the following questions one at a time, only for the skills that are active. Skip any that aren't. In a non-interactive run, perform an optional action only if its decision and any required approval were explicitly supplied; otherwise report it as deferred without saving an answer or treating it as completed. Preserve all audit and destructive-action approvals.
 
 **If `workflow/git` is active:**
-Check whether any files were actually changed or created during this run (e.g. `master-skills.md` or `.agents/skills/` were updated, new bundled files were copied, or instruction files were created).
+Check whether any files were actually changed or created during this run (e.g. `master-skills.md` or native skill directories were updated, new bundled files were copied, or instruction files were created).
 - **If files were changed/created:** ask exactly: *"Would you like me to commit and push these changes to GitHub?"* — do NOT say "initial setup"; this may be a rerun.
   - If yes: stage all changed/new files, write a commit message that summarises what changed (e.g. `Update installed skills and copy bundled resources`), and push to origin.
 - **If nothing changed:** skip — do not ask.
