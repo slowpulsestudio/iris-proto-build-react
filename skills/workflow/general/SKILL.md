@@ -13,3 +13,20 @@ description: Always-on core operating rules — execution contract, communicatio
 - Read the full relevant file before editing and look for existing patterns before adding logic. Do not leave placeholder values. Answer investigation requests completely, and do not ask questions that the codebase can answer.
 - Before each response, check that you have not invented unavailable values, simplified requirements, substituted your preferred implementation, added unrequested abstractions or taken shortcuts. If you have, stop and identify the issue rather than presenting it as complete.
 - If the Designer says "drunk mode" or "I've been drinking", read the installed `general` skill's `references/drunk-mode.md` and follow it until they say "sober mode" or "back to normal".
+
+## Tables for Confluence
+
+When the Designer asks for a table to paste into Confluence (a review list, a post-update list), give it as one code block containing a valid markdown table:
+
+- A header row, then the `|---|---|---|` line, then one row per line. No blank lines between rows.
+- Links are `[text](url)` with the full production address for this repo, so they work for any reader. Find the repo's production URL (GitHub repo homepage, Vercel project) and its route and link style (for example a persona or hash prefix) in the code and docs. Do not guess.
+- Check the latest production deploy succeeded before giving production links.
+- Put the table in the chat reply, never in a question form.
+
+Example:
+
+```markdown
+| Page | Link | Note |
+|---|---|---|
+| Review list | [Review list](https://<production-url>/#/<route>) | Ready for review |
+```
